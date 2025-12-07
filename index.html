@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Expenzo — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    /* Animations & common */
+    @keyframes fadeZoom { 0% { opacity: 0; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1); } }
+    .logo-animate { animation: fadeZoom 0.9s ease-out forwards; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
+    .transaction-item { animation: slideIn 0.35s ease-out; }
+    @keyframes shrinkFade { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.8); } }
+    .transaction-delete { animation: shrinkFade 0.25s forwards; }
+    .btn-hover-pulse:hover { transform: scale(1.03); transition: transform 0.18s ease-in-out; }
+
+    /* Sidebar / neon look */
+    .sidebar-bg { background: linear-gradient(180deg, #071025 0%, #07111a 35%, #000000 100%); box-shadow: inset 0 0 30px rgba(0,0,0,0.5); border-right: 1px solid rgba(255,255,255,0.03); }
+    .neon-title { color: #e6f7ff; text-shadow: 0 2px 12px rgba(0,247,255,0.06); font-family: 'Orbitron', 'Poppins', sans-serif; }
+    .menu-btn {
+      display:flex; gap:12px; align-items:center;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(255,255,255,0.03);
+      padding: 12px 14px;
+      border-radius: 12px;
+      color: #dfefff;
+      font-weight:600;
+      box-shadow: 0 6px 18px rgba(3,6,23,0.6);
+      transition: all .18s;
+      width:100%;
+      text-align:left;
+    }
+    .menu-btn:hover { transform: translateX(6px); box-shadow: 0 10px 26px rgba(3,6,23,0.7); }
+    .menu-icon {
+      width:34px; height:34px; border-radius:10px;
+      display:flex; align-items:center; justify-content:center;
+      background: linear-gradient(135deg,#2b2f63,#33213f);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.02);
+      color: #fff;
+      font-weight:700;
+    }
+
+    /* Card (dark glass) */
+    .glass-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border: 1px solid rgba(100,110,140,0.06);
+      box-shadow: 0 8px 30px rgba(2,6,20,0.6);
+    }
+
+    /* Chart container dark */
+    .chart-surface {
+      background: linear-gradient(180deg,#07080a,#0a0b0f);
+      border-radius: 16px;
+      padding: 18px;
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    /* small helpers */
+    .muted { color: #a8b0c0; }
+    ::placeholder { color: #8b91a0; opacity: 1; }
+    input, select, textarea { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.04); color: #fff; }
+    select { color: #fff; }
+    option { background: #0b0b10; color: #fff; }
+    textarea { resize: vertical; min-height: 56px; color: #fff; padding: .75rem; border-radius: .75rem; border:1px solid rgba(255,255,255,0.04); }
+    .small-pill { font-size: .85rem; padding:.25rem .5rem; border-radius: 999px; }
+
+    /* Login overlay */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(90deg, rgba(2,6,23,0.92), rgba(4,10,30,0.96));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .login-card {
+      width: 420px;
+      max-width: calc(100% - 40px);
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 28px;
+      border-radius: 14px;
+      box-shadow: 0 12px 40px rgba(2,6,20,0.7);
+      color: #e6eefc;
+    }
+    .login-card h2 { font-size: 1.6rem; margin-bottom: 6px; }
+    .login-card p { color: #9fb0d0; margin-bottom: 16px; }
+    .field { margin-bottom: 12px; }
+    .field label { display:block; font-size: .9rem; margin-bottom:6px; color:#cfe0ff; }
+    .field input { width:100%; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); background: rgba(0,0,0,0.25); color:#fff; }
+    .btn { padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:600; border:none; }
+    .btn-primary { background: linear-gradient(90deg,#7c4dff,#ff5aa2); color: #000; }
+    .btn-ghost { background: transparent; border: 1px solid rgba(255,255,255,0.06); color:#cfe0ff; }
+    .login-note { font-size:.85rem; color:#a8b0c0; margin-top:10px; }
+
+    /* small responsive tweaks */
+    @media (max-width: 768px) {
+      .sidebar-bg { display: none; }
+      .login-card { width: 92%; }
+    }
+  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body class="min-h-screen text-white bg-gradient-to-br from-[#05060a] via-[#07111a] to-black font-['Poppins']">
+
+  <!-- LOGIN OVERLAY -->
+  <div id="loginOverlay" class="login-overlay" aria-hidden="false">
+    <div class="login-card" role="dialog" aria-labelledby="loginTitle" aria-modal="true">
+      <h2 id="loginTitle">Welcome to Expenzo</h2>
+      <p>Sign in to access your dashboard. (This is a client-side demo login.)</p>
+
+      <div class="field">
+        <label for="loginEmail">Email</label>
+        <input id="loginEmail" type="email" placeholder="you@domain.com" autocomplete="username" />
+      </div>
+
+      <div class="field">
+        <label for="loginPassword">Password</label>
+        <input id="loginPassword" type="password" placeholder="••••••••" autocomplete="current-password" />
+      </div>
+
+      <div class="flex gap-3 mt-3">
+        <button id="loginBtn" class="btn btn-primary">Sign in</button>
+        <button id="demoBtn" class="btn btn-ghost">Demo login</button>
+      </div>
+
+      <p class="login-note">Tip: For a real app replace this with server-side authentication. Demo accepts any non-empty credentials.</p>
+    </div>
+  </div>
+
+  <div id="appRoot" class="flex" style="display:none;">
+    <!-- Sidebar (left) -->
+    <aside class="sidebar-bg w-72 min-h-screen p-6 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background: linear-gradient(135deg,#a566ff,#ff6bb7); font-weight:700; color:black;">
+            Ex
+          </div>
+          <div>
+            <div class="text-sm muted">Welcome</div>
+            <div class="neon-title text-xl">Expenzo</div>
+          </div>
+        </div>
+
+        <div class="space-y-3 mt-6">
+          <!-- Only Dashboard & Settings as requested -->
+          <button class="menu-btn" aria-current="page">
+            <span class="menu-icon">🏠</span>
+            <span>Dashboard</span>
+          </button>
+          <button class="menu-btn">
+            <span class="menu-icon">👨‍👩‍👧</span>
+            <span>
+              Guardian <span class="text-gray-500">Info</span>
+            </span>
+          </button>
+
+          <button class="menu-btn">
+            <span class="menu-icon">⚙</span>
+            <span>Settings</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-6 text-sm muted">
+        <div class="mb-2">Year <span class="ml-2 font-semibold" id="sidebarYear"></span></div>
+        <div class="text-xs muted">Auto recurring supported</div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <div class="flex-1 min-h-screen flex flex-col">
+
+      <!-- Header -->
+      <header class="flex items-center justify-between px-8 py-4 border-b border-white/5">
+        <div class="flex items-center gap-4">
+          <h1 class="text-3xl font-extrabold neon-title logo-animate">Dashboard</h1>
+          <!-- small subtitle removed as requested -->
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="text-right mr-4">
+            <div class="text-sm muted">Year</div>
+            <div id="year" class="text-xl font-semibold">2025</div>
+          </div>
+          <!-- USER / LOGOUT -->
+          <div class="flex items-center gap-3">
+            <div class="text-sm muted text-right">
+              <div id="userEmailDisplay" class="font-semibold">user@demo</div>
+              <div class="muted text-xs">Signed in</div>
+            </div>
+            <button id="logoutBtn" class="px-3 py-2 rounded-lg bg-red-600 text-white hover:bg-red-500">Logout</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page inner -->
+      <main class="p-8 flex-1 overflow-auto">
+
+        <!-- Top row: Balance card + Chart -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="lg:col-span-1 glass-card p-6 rounded-2xl">
+            <div class="flex justify-between items-start">
+              <div>
+                <div class="muted">Balance</div>
+                <div id="balance" class="text-3xl font-bold mt-2">0</div>
+              </div>
+              <div class="text-right">
+                <div class="muted">Income</div>
+                <div id="income" class="text-green-400 font-bold text-lg">0</div>
+                <div class="muted mt-3">Expense</div>
+                <div id="expense" class="text-red-400 font-bold text-lg">0</div>
+              </div>
+            </div>
+            <div class="mt-6">
+              <label for="notesArea" class="block text-sm text-gray-300 mb-1">Notes</label>
+              <input 
+                type="text" 
+                id="notesArea" 
+                placeholder="Write your note..." 
+                class="w-full p-2 rounded-lg bg-transparent border border-gray-500 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+          </div>
+
+          <div class="lg:col-span-2 glass-card rounded-2xl chart-surface">
+            <div class="flex justify-between items-center mb-4">
+              <div>
+                <div class="text-lg font-semibold">Monthly Overview</div>
+                
+              </div>
+              <div class="muted">Live • updated</div>
+            </div>
+            <div class="bg-[#06060a] p-4 rounded-lg" style="height:320px;">
+              <canvas id="monthlyChart" class="w-full h-full"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add Transaction form (big card) -->
+        <div class="glass-card p-6 rounded-2xl mb-6" id="transactionForm">
+          <div class="flex items-center justify-between mb-4">
+            <div class="text-xl font-semibold">➕ Add Transaction</div>
+            <div class="muted">Auto-recurring supported</div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
+            <input id="transactionFormDesc" type="text" placeholder="Description(optional)" class="col-span-2 p-3 rounded-xl outline-none" />
+            <input id="amount" type="number" placeholder="Amount" class="p-3 rounded-xl outline-none" />
+            <input id="date" type="date" class="p-3 rounded-xl outline-none" />
+            <select id="category" class="p-3 rounded-xl outline-none">
+              <option value="Food">Food</option>
+              <option value="Transport">Transport</option>
+              <option value="Rent">Rent</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Salary">Salary</option>
+              <option value="Other">Other</option>
+            </select>
+            <select id="type" class="p-3 rounded-xl outline-none md:col-span-1">
+              <option value="Expense">Expense</option>
+              <option value="Income">Income</option>
+            </select>
+          </div>
+
+          <div class="mt-4">
+            <button onclick="addTransaction()" class="bg-gradient-to-r from-[#7c4dff] to-[#ff5aa2] px-6 py-3 rounded-xl font-semibold hover:opacity-95">➕ Add Transaction</button>
+          </div>
+        </div>
+
+        <!-- Month Tabs -->
+        <div class="flex flex-wrap gap-2 justify-start mb-6">
+          <button onclick="showMonth('all')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">All</button>
+          <button onclick="showMonth('2025-01')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">January</button>
+          <button onclick="showMonth('2025-02')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">February</button>
+          <button onclick="showMonth('2025-03')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">March</button>
+          <button onclick="showMonth('2025-04')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">April</button>
+          <button onclick="showMonth('2025-05')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">May</button>
+          <button onclick="showMonth('2025-06')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">June</button>
+          <button onclick="showMonth('2025-07')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">July</button>
+          <button onclick="showMonth('2025-08')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">August</button>
+          <button onclick="showMonth('2025-09')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">September</button>
+          <button onclick="showMonth('2025-10')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">October</button>
+          <button onclick="showMonth('2025-11')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">November</button>
+          <button onclick="showMonth('2025-12')" class="px-4 py-2 rounded-full bg-[#0b0b10] border border-white/6">December</button>
+        </div>
+
+        <!-- Transactions list -->
+        <h2 class="text-2xl font-semibold mb-4">Transactions (<span id="currentMonth">All</span>)</h2>
+        <ul id="transactionList" class="space-y-3 mb-8"></ul>
+
+        <!-- Suggestions -->
+        <div id="suggestions" class="bg-[#0b0b10] border border-white/6 p-6 rounded-2xl text-white/90 hidden"></div>
+
+        <!-- Export -->
+        <div class="text-center mt-6">
+          <button onclick="exportPNG()" class="bg-gradient-to-r from-[#7c4dff] to-[#5ad1ff] px-6 py-3 rounded-xl font-semibold">⬇ Export Chart as PNG</button>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Chatbot widget (right bottom) -->
+  <div id="chatbot" class="fixed bottom-6 right-6 w-80 h-96 bg-gradient-to-tr from-[#0b1220] to-[#071025] rounded-2xl shadow-2xl hidden overflow-hidden z-50 border border-white/6">
+    <div class="bg-gradient-to-r from-[#6f3bff] to-[#3b80ff] text-white p-3 flex justify-between items-center">
+      <div class="neon-title text-x">🤖Expi</div>
+      <button onclick="toggleChatbot()" class="text-white font-bold">✖</button>
+    </div>
+    <div id="chatMessages" class="p-3 h-[65%] overflow-y-auto text-white text-sm"></div>
+    <div class="p-3 border-t border-black/10 flex gap-2">
+      <input id="chatInput" type="text" placeholder="Ask me anything..." class="flex-1 p-2 rounded-lg bg-[#071025] text-white" onkeydown="if(event.key==='Enter'){ sendChat(); }"/>
+      <button onclick="sendChat()" class="bg-[#00c27a] text-black px-3 rounded-lg">Send</button>
+    </div>
+  </div>
+
+  <!-- Chat toggle button -->
+  <button id="chatToggle" onclick="toggleChatbot()" class="fixed bottom-6 right-6 bg-gradient-to-r from-[#6f3bff] to-[#3b80ff] text-white p-4 rounded-full shadow-xl hover:scale-105 z-40">
+    💬
+  </button>
+
+<script>
+  /* ================== JS: Login + Transactions, Chart, Chatbot ================== */
+
+  // ---------- AUTH / LOGIN ----------
+  const loginOverlay = document.getElementById('loginOverlay');
+  const appRoot = document.getElementById('appRoot');
+  const loginBtn = document.getElementById('loginBtn');
+  const demoBtn = document.getElementById('demoBtn');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const userEmailDisplay = document.getElementById('userEmailDisplay');
+
+  function isLoggedIn() {
+    return !!localStorage.getItem('expenzo_user');
+  }
+
+  function showAppForUser(user) {
+    // show dashboard, hide overlay
+    loginOverlay.style.display = 'none';
+    appRoot.style.display = 'flex';
+    userEmailDisplay.innerText = user.email || 'user@demo';
+  }
+
+  function showLogin() {
+    loginOverlay.style.display = 'flex';
+    appRoot.style.display = 'none';
+  }
+
+  // on load: check auth
+  document.addEventListener('DOMContentLoaded', () => {
+    const stored = localStorage.getItem('expenzo_user');
+    if (stored) {
+      try {
+        const user = JSON.parse(stored);
+        showAppForUser(user);
+      } catch(e) {
+        showLogin();
+      }
+    } else {
+      showLogin();
+    }
+  });
+
+  // simple client-side login (demo)
+  loginBtn.addEventListener('click', () => {
+    const email = document.getElementById('loginEmail').value.trim();
+    const pwd = document.getElementById('loginPassword').value.trim();
+    if (!email || !pwd) {
+      alert('Please enter email and password (demo accepts any non-empty values).');
+      return;
+    }
+    const user = { email };
+    localStorage.setItem('expenzo_user', JSON.stringify(user));
+    showAppForUser(user);
+  });
+
+  // demo quick login
+  demoBtn.addEventListener('click', () => {
+    const demoUser = { email: 'demo@expenzo' };
+    localStorage.setItem('expenzo_user', JSON.stringify(demoUser));
+    showAppForUser(demoUser);
+  });
+
+  // logout
+  logoutBtn.addEventListener('click', () => {
+    localStorage.removeItem('expenzo_user');
+    // optional: keep transactions and notes — but force show login
+    showLogin();
+    // clear displayed sensitive UI states
+    userEmailDisplay.innerText = 'user@demo';
+  });
+
+  // ---------- Storage & state (transactions etc.) ----------
+  let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+  let chart;
+  let currentMonth = "all";
+
+  // init year & notes
+  const nowYear = new Date().getFullYear();
+  document.getElementById("year").innerText = nowYear;
+  document.getElementById("sidebarYear").innerText = nowYear;
+
+  // load notes
+  const notesArea = document.getElementById('notesArea');
+  notesArea.value = localStorage.getItem('expenzo_notes') || '';
+  notesArea.addEventListener('input', () => {
+    localStorage.setItem('expenzo_notes', notesArea.value);
+  });
+
+  // Add transaction
+  function addTransaction() {
+    const desc = document.getElementById("transactionFormDesc").value.trim();
+    const amountRaw = document.getElementById("amount").value;
+    const amount = parseFloat(amountRaw);
+    const date = document.getElementById("date").value;
+    const type = document.getElementById("type").value;
+    const category = document.getElementById("category").value;
+
+    if (!amountRaw || !date) {
+      alert("⚠ Please fill all fields!");
+      return;
+    }
+    if (isNaN(amount)) {
+      alert("⚠ Amount must be a number!");
+      return;
+    }
+
+    const transaction = { desc, amount, date, type, category };
+    transactions.push(transaction);
+    localStorage.setItem("transactions", JSON.stringify(transactions));
+    renderTransactions(currentMonth);
+    clearForm();
+  }
+
+  function clearForm() {
+    document.getElementById("transactionFormDesc").value = "";
+    document.getElementById("amount").value = "";
+    document.getElementById("date").value = "";
+  }
+
+  function showMonth(month) {
+    currentMonth = month;
+    renderTransactions(month);
+  }
+
+  function renderTransactions(month = "all") {
+    const list = document.getElementById("transactionList");
+    list.innerHTML = "";
+
+    let income = 0, expense = 0;
+    let filtered = (month === "all") ? transactions : transactions.filter(t => t.date.startsWith(month));
+
+    filtered.forEach((t, index) => {
+      const li = document.createElement("li");
+      li.className = "transaction-item flex justify-between items-center p-4 border border-white/6 rounded-xl bg-[#08080c]";
+      li.innerHTML = `
+        <div>
+          <strong>${escapeHtml(t.desc)}</strong> <br>
+          <small class="muted">${escapeHtml(t.date)} | ${escapeHtml(t.category)}</small>
+        </div>
+        <div class="${t.type === 'Income' ? 'text-green-400' : 'text-red-400'} font-semibold text-lg">
+          ${t.type === 'Income' ? '+' : '-'}${t.amount}
+        </div>
+        <button onclick="deleteTransaction(${index}, this)" class="bg-red-600 text-white px-3 py-1 rounded-lg hover:bg-red-500 transition">✖</button>
+      `;
+      list.appendChild(li);
+
+      if (t.type === "Income") income += t.amount;
+      else expense += t.amount;
+    });
+
+    document.getElementById("income").innerText = income;
+    document.getElementById("expense").innerText = expense;
+    document.getElementById("balance").innerText = income - expense;
+    document.getElementById("currentMonth").innerText = month === "all" ? "All" : month;
+
+    renderChart(filtered);
+    generateSuggestions(income, expense, filtered, month);
+  }
+
+  function deleteTransaction(index, btn) {
+    const li = btn.parentElement;
+    li.classList.add("transaction-delete");
+    setTimeout(() => {
+      transactions.splice(index, 1);
+      localStorage.setItem("transactions", JSON.stringify(transactions));
+      renderTransactions(currentMonth);
+    }, 300);
+  }
+
+  function renderChart(filtered) {
+    const ctx = document.getElementById('monthlyChart').getContext('2d');
+    if (chart) chart.destroy();
+
+    let expenseByCategory = {};
+    filtered.forEach(t => {
+      if (t.type === "Expense") {
+        expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + t.amount;
+      }
+    });
+
+    const labels = Object.keys(expenseByCategory);
+    const expenseData = labels.map(c => expenseByCategory[c]);
+
+    const colors = [
+      'rgba(59,130,246,0.9)',
+      'rgba(255,102,179,0.9)',
+      'rgba(34,197,94,0.9)',
+      'rgba(239,68,68,0.9)',
+      'rgba(168,85,247,0.9)',
+      'rgba(14,165,233,0.9)'
+    ];
+
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels.length ? labels : ['No Data'],
+        datasets: [{
+          label: 'Expense',
+          data: labels.length ? expenseData : [0],
+          backgroundColor: labels.length ? labels.map((_, i) => colors[i % colors.length]) : ['rgba(255,255,255,0.06)'],
+          borderRadius: 8
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#cbd5e1' } }
+        },
+        scales: {
+          x: {
+            ticks: { color: '#cbd5e1' },
+            grid: { color: 'rgba(255,255,255,0.03)' }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: '#cbd5e1' },
+            grid: { color: 'rgba(255,255,255,0.03)' }
+          }
+        }
+      }
+    });
+  }
+
+  function generateSuggestions(income, expense, filtered, month) {
+    const suggestionBox = document.getElementById("suggestions");
+    suggestionBox.innerHTML = "";
+    suggestionBox.classList.add("hidden");
+
+    if (income === 0 && expense === 0) return;
+
+    let balance = income - expense;
+    let tips = [];
+
+    if (expense > income) tips.push("⚠ You are spending more than you earn. Try reducing extra costs.");
+    else tips.push(`✅ You saved ${balance} this month!`);
+
+    if (expense > 0.6 * income) tips.push("💡 Your expenses are more than 60% of your income. Cut non-essential spending.");
+    if (expense < 0.5 * income) tips.push("🎯 Great! You're spending less than half of your income.");
+
+    if (month !== "all" && filtered.length > 0) {
+      let expenseByCategory = {};
+      filtered.forEach(t => { if (t.type === "Expense") expenseByCategory[t.category] = (expenseByCategory[t.category] || 0) + t.amount; });
+      let topCategory = Object.keys(expenseByCategory).sort((a, b) => expenseByCategory[b] - expenseByCategory[a])[0];
+      if (topCategory) {
+        let topAmount = expenseByCategory[topCategory];
+        let predictedSave = (topAmount * 0.1).toFixed(2);
+        tips.push(`🔮 If you reduce "${topCategory}" expenses by 10%, you could save extra ${predictedSave} next month.`);
+      }
+    }
+
+    if (tips.length > 0) {
+      suggestionBox.classList.remove("hidden");
+      suggestionBox.innerHTML = `<h3 class="font-bold mb-3">💡 Suggestions:</h3><ul class="list-disc pl-5 space-y-2">${tips.map(t => `<li>${t}</li>`).join("")}</ul>`;
+    }
+  }
+
+  function exportPNG() {
+    const canvas = document.querySelector("#monthlyChart");
+    const exportCanvas = document.createElement("canvas");
+    const context = exportCanvas.getContext("2d");
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    context.fillStyle = "#0a0b0f";
+    context.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+    context.drawImage(canvas, 0, 0);
+    const link = document.createElement("a");
+    link.download = `expenzo_chart_${currentMonth}.png`;
+    link.href = exportCanvas.toDataURL("image/png");
+    link.click();
+  }
+
+  // initial render
+  renderTransactions();
+
+  /* ================= Chatbot ================= */
+  const GEMINI_API_KEY = ""; // optional
+
+  function toggleChatbot() {
+    const el = document.getElementById("chatbot");
+    el.classList.toggle("hidden");
+  }
+
+  async function sendChat() {
+    const input = document.getElementById("chatInput");
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    const chatBox = document.getElementById("chatMessages");
+    chatBox.innerHTML += `<div class="mb-2"><strong>You:</strong> ${escapeHtml(msg)}</div>`;
+    input.value = "";
+
+    const typingEl = document.createElement("div");
+    typingEl.className = "mb-2 text-gray-300";
+    typingEl.innerText = "Expi is typing...";
+    chatBox.appendChild(typingEl);
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    // Try local backend first
+    try {
+      const response = await fetch("http://localhost:5000/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg })
+      });
+      const data = await response.json();
+      typingEl.remove();
+      if (data.reply) {
+        chatBox.innerHTML += `<div class="mb-2"><strong>Expi:</strong> ${escapeHtml(data.reply)}</div>`;
+      } else {
+        chatBox.innerHTML += `<div class="mb-2 text-red-400"><strong>Expi:</strong> Something went wrong.</div>`;
+      }
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return;
+    } catch (err) {
+      console.warn("Local backend failed:", err);
+    }
+
+    // fallback simple reply (client-side)
+    typingEl.remove();
+    chatBox.innerHTML += `<div class="mb-2"><strong>Expi:</strong> ${escapeHtml(generateSimpleReply(msg))}</div>`;
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function generateSimpleReply(msg) {
+    const lower = msg.toLowerCase();
+    if (lower.includes("balance")) return "Your current balance is the difference between income and expense shown on the dashboard.";
+    if (lower.includes("add") && lower.includes("transaction")) return "Fill description, amount, date, category and choose Income or Expense, then click Add Transaction.";
+    return "Thanks! I can help with transactions, charts and suggestions. Try: 'How much did I spend in March?'";
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // small UX binding
+  // removed reference to missing openChatBtn to avoid console error
+  // document.getElementById("openChatBtn")?.addEventListener("click", () => {
+  //   toggleChatbot();
+  //   document.getElementById("chatInput").focus();
+  // });
+
+</script>
+</body>
+</html>
